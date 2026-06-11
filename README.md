@@ -32,22 +32,27 @@ It is intentionally simple today: tmux in, text/JSON out.
 
 ## Install
 
-### From GitHub
+### From GitHub (recommended until an npm package is published)
 
 ```bash
-git clone https://github.com/pcarielo/agent-terminal-bridge.git
-cd agent-terminal-bridge
+git clone https://github.com/pcarielo/agent-terminal-bridge.git ~/.local/share/agent-terminal-bridge
+cd ~/.local/share/agent-terminal-bridge
 npm install
 npm run build
-npm link
+chmod +x dist/terminal-bridge-cli.js
+mkdir -p ~/.local/bin
+ln -sf "$PWD/dist/terminal-bridge-cli.js" ~/.local/bin/atb
+ln -sf "$PWD/dist/terminal-bridge-cli.js" ~/.local/bin/agent-terminal-bridge
 ```
 
-Then:
+Then make sure `~/.local/bin` is in your `PATH` and run:
 
 ```bash
 atb --help
 agent-terminal-bridge --help
 ```
+
+Why clone + symlink? It keeps the install inspectable and stable for operators. Direct `npm install -g git+https://...` can vary by npm version and may create cache-backed symlinks for Git dependencies.
 
 ### One-off without linking
 
