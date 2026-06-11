@@ -88,7 +88,7 @@ Defaults come from ATB_HOST, ATB_SOCKET, ATB_TARGET, ATB_LOG, ATB_TMUX.
 Current defaults target Dinho/Claude Channels on the Mac-mini.`);
 }
 
-function exitWith(result: ReturnType<typeof runCommand>, clean = false, json = false): never {
+function exitWith(result: ReturnType<typeof runCommand>, clean = false, json = false): void {
   const stdout = clean ? normalizeTranscript(result.stdout) : result.stdout;
   if (json) {
     console.log(JSON.stringify({ command: result.command, status: result.status, stdout, stderr: result.stderr }, null, 2));

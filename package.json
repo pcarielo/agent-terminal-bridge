@@ -16,8 +16,7 @@
   "scripts": {
     "build": "tsc",
     "test": "node --import tsx --test tests/**/*.test.ts",
-    "check": "npm run build && npm test",
-    "prepare": "npm run build"
+    "check": "npm run build && npm test"
   },
   "keywords": [
     "agent",
