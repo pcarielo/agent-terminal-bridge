@@ -1,0 +1,52 @@
+{
+  "name": "agent-terminal-bridge",
+  "version": "0.1.0",
+  "description": "Agent-native bridge for tmux/PTY sessions: capture, record, send input, bookmark, and observe Claude Code or other terminal agents.",
+  "type": "module",
+  "bin": {
+    "agent-terminal-bridge": "dist/terminal-bridge-cli.js",
+    "atb": "dist/terminal-bridge-cli.js"
+  },
+  "files": [
+    "dist",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "node --import tsx --test tests/**/*.test.ts",
+    "check": "npm run build && npm test",
+    "prepare": "npm run build"
+  },
+  "keywords": [
+    "agent",
+    "terminal",
+    "tmux",
+    "pty",
+    "claude-code",
+    "llm-agents",
+    "observability",
+    "automation",
+    "asciinema",
+    "xterm"
+  ],
+  "author": "Paulo Carielo <paulo@carielo.org>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pcarielo/agent-terminal-bridge.git"
+  },
+  "bugs": {
+    "url": "https://github.com/pcarielo/agent-terminal-bridge/issues"
+  },
+  "homepage": "https://github.com/pcarielo/agent-terminal-bridge#readme",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
