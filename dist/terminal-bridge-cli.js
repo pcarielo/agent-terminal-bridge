@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { formatAgentMessage, parseAgentMessage, } from './agent-message.js';
 import { bookmarkCommand, captureCommand, inferWaitingForInput, makeConfig, normalizeTranscript, runCommand, sendKeysCommand, sendTextCommand, setupBridge, statusCommand, tailLogCommand, } from './terminal-bridge.js';
 function parseArgs(argv) {
     const [command = 'help', ...args] = argv;
@@ -61,6 +62,9 @@ Usage:
   terminal-bridge capture [--lines 300|--all] [--clean] [--json]
   terminal-bridge log [--lines 300] [--clean]
   terminal-bridge send --text "prompt" [--enter]
+  terminal-bridge msg format --from jarbas --to dinho --text "prompt" [--expect-ack]
+  terminal-bridge msg send --from jarbas --to dinho --text "prompt" [--expect-ack] [--enter]
+  terminal-bridge msg parse --text "⟦AGENT-MSG⟧ ..." [--json]
   terminal-bridge keys Enter|Down|Up|Ctrl-C ...
   terminal-bridge bookmark --label "before brainstorm"
 
@@ -118,6 +122,79 @@ async function main() {
         if (!text)
             throw new Error('send requires --text or positional text');
         exitWith(runCommand(sendTextCommand(config, text, boolOpt(opts, 'enter'))), clean, json);
+    }
+    if (command === 'msg') {
+        const subcommand = rest.shift() ?? 'help';
+        if (subcommand === 'help') {
+            console.log('Usage: atb msg format|send|parse --from NAME --to NAME --text TEXT [--expect-ack]');
+            return;
+        }
+        if (subcommand === 'parse') {
+            const text = stringOpt(opts, 'text') ?? rest.join(' ');
+            if (!text)
+                throw new Error('msg parse requires --text or positional text');
+            const parsed = parseAgentMessage(text);
+            if (json) {
+                console.log(JSON.stringify(parsed, null, 2));
+            }
+            else if (parsed) {
+                console.log(JSON.stringify(parsed.envelope));
+                if (parsed.expired)
+                    console.error('warning: message is expired');
+            }
+            else {
+                console.error('no valid ATB agent message found');
+                process.exit(1);
+            }
+            return;
+        }
+        const from = stringOpt(opts, 'from');
+        const to = stringOpt(opts, 'to');
+        const text = stringOpt(opts, 'text') ?? rest.join(' ');
+        if (!from)
+            throw new Error('msg requires --from');
+        if (!to)
+            throw new Error('msg requires --to');
+        if (!text)
+            throw new Error('msg requires --text or positional text');
+        const envelope = formatAgentMessage({
+            from,
+            to,
+            body: text,
+            kind: stringOpt(opts, 'kind'),
+            id: stringOpt(opts, 'id'),
+            replyTo: stringOpt(opts, 'reply-to'),
+            expires: stringOpt(opts, 'expires') ? new Date(stringOpt(opts, 'expires')) : undefined,
+            expects: boolOpt(opts, 'expect-ack') ? 'ack' : 'none',
+        });
+        if (subcommand === 'format') {
+            console.log(envelope);
+            return;
+        }
+        if (subcommand === 'send') {
+            exitWith(runCommand(sendTextCommand(config, envelope, boolOpt(opts, 'enter'))), clean, json);
+        }
+        throw new Error(`unknown msg subcommand: ${subcommand}`);
+    }
+    if (command === 'agent-message' || command === 'message') {
+        const from = stringOpt(opts, 'from');
+        const to = stringOpt(opts, 'to');
+        const text = stringOpt(opts, 'text') ?? rest.join(' ');
+        if (!from)
+            throw new Error('agent-message requires --from');
+        if (!to)
+            throw new Error('agent-message requires --to');
+        if (!text)
+            throw new Error('agent-message requires --text or positional text');
+        const envelope = formatAgentMessage({
+            from,
+            to,
+            body: text,
+            kind: stringOpt(opts, 'kind'),
+            id: stringOpt(opts, 'id'),
+            expects: boolOpt(opts, 'expect-ack') ? 'ack' : 'none',
+        });
+        exitWith(runCommand(sendTextCommand(config, envelope, boolOpt(opts, 'enter'))), clean, json);
     }
     if (command === 'keys') {
         exitWith(runCommand(sendKeysCommand(config, rest)), clean, json);

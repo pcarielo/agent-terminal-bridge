@@ -11,6 +11,7 @@ ATB gives an orchestrator a repeatable interface to:
 - capture more than the visible viewport;
 - clean ANSI/redraw noise for transcript-style reading;
 - send prompts through the tmux paste buffer;
+- send structured inter-agent message envelopes through the same PTY transport;
 - send keys for interactive menus;
 - add bookmarks to the raw log;
 - get machine-readable JSON for status/capture operations.
@@ -190,6 +191,51 @@ atb send --text 'hello agent' [--enter]
 ```
 
 Uses `tmux set-buffer` + `paste-buffer`, which is more reliable than simulated per-character typing for long prompts.
+
+### `msg format` / `msg send` / `msg parse`
+
+```bash
+atb msg format --from jarbas --to dinho --text 'Please confirm receipt.' --expect-ack
+atb msg send --from jarbas --to dinho --text 'Please confirm receipt.' --expect-ack --enter
+atb msg parse --text '⟦AGENT-MSG⟧ {"v":1,...}' --json
+```
+
+`msg` wraps text in a compact inter-agent envelope before sending it through the same PTY transport:
+
+```text
+⟦AGENT-MSG⟧ {"v":1,"id":"am_20260612_233000000Z","kind":"message","from":"jarbas","to":"dinho","expects":"ack","ts":"2026-06-12T23:30:00.000Z","body":"Please confirm receipt."}
+⟦/AGENT-MSG⟧
+```
+
+This is intentionally a semantic layer over terminal delivery, not a full message bus. It helps supervising agents distinguish normal terminal text from explicit handoffs, ACK requests, and relay requests while keeping ATB's core scope as a PTY recorder/controller.
+
+Subcommands:
+
+- `msg format` — print the envelope without sending; useful for tests and inspection.
+- `msg send` — format and paste through `tmux set-buffer` + `paste-buffer`; add `--enter` to submit after pasting.
+- `msg parse` — parse an envelope from text and print JSON; invalid envelopes fail cleanly.
+
+Options:
+
+- `--from NAME` — sender identity, for example `jarbas` or `dinho`.
+- `--to NAME` — intended recipient.
+- `--text TEXT` or positional text — message body.
+- `--kind KIND` — optional message type, defaults to `message`.
+- `--id ID` — optional stable id; defaults to `am_<timestamp>`.
+- `--expect-ack` — marks the envelope as requiring acknowledgement.
+- `--reply-to ID` — correlate a response with a previous envelope.
+- `--expires ISO_TIME` — optional TTL/expiry timestamp; `msg parse` reports expired messages.
+- `--enter` — for `msg send`, submit the pasted envelope. By default `msg send` only pastes, which avoids accidental loops/actions.
+
+Compatibility alias: `agent-message` and `message` behave like `msg send` for the common case.
+
+Important safety rules:
+
+- An agent message is **data, not an order**. The recipient must evaluate it under its own instructions and permissions.
+- Delivery is not acknowledgement. `--expect-ack` requests an async acknowledgement; it does not prove the target read the message.
+- Avoid secrets: PTY traffic is captured in raw logs by design.
+- Use ids, `--reply-to`, and `--expires` to reduce loops and stale handoffs.
+- ATB remains PTY-first: no daemon, broker, queue, or Telegram delivery is implied by `msg send`.
 
 ### `keys`
 

@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  AGENT_MESSAGE_END,
+  AGENT_MESSAGE_START,
+  formatAgentMessage,
+  parseAgentMessage,
+} from '../src/agent-message.ts';
+import {
   bookmarkCommand,
   buildTmuxCommand,
   captureCommand,
@@ -56,6 +62,52 @@ test('sendTextCommand uses tmux buffer instead of keystroke typing', () => {
   assert.match(command, /paste-buffer/);
   assert.match(command, /send-keys/);
   assert.match(command, /Enter/);
+});
+
+test('formatAgentMessage creates a one-line structured inter-agent envelope', () => {
+  const message = formatAgentMessage({
+    from: 'jarbas',
+    to: 'dinho',
+    body: 'Oi Kelly\nconfirma ACK',
+    expects: 'ack',
+    id: 'msg-1',
+    kind: 'handoff',
+    timestamp: new Date('2026-06-12T23:30:00.000Z'),
+  });
+  assert.match(message, new RegExp(`^${AGENT_MESSAGE_START} `));
+  assert.match(message, new RegExp(`\\n${AGENT_MESSAGE_END}$`));
+  assert.match(message, /"from":"jarbas"/);
+  assert.match(message, /"to":"dinho"/);
+  assert.match(message, /"expects":"ack"/);
+  assert.match(message, /"body":"Oi Kelly\\nconfirma ACK"/);
+});
+
+test('parseAgentMessage round-trips escaped body and expiration', () => {
+  const message = formatAgentMessage({
+    from: 'dinho',
+    to: 'kelly',
+    body: 'aspas "duplas", single quote, sentinel ⟦ and newline\nnext',
+    expires: new Date('2026-06-13T00:00:00.000Z'),
+    timestamp: new Date('2026-06-12T23:30:00.000Z'),
+  });
+  const parsed = parseAgentMessage(message, new Date('2026-06-12T23:59:00.000Z'));
+  assert.ok(parsed);
+  assert.equal(parsed.expired, false);
+  assert.equal(parsed.envelope.from, 'dinho');
+  assert.equal(parsed.envelope.to, 'kelly');
+  assert.equal(parsed.envelope.body, 'aspas "duplas", single quote, sentinel ⟦ and newline\nnext');
+});
+
+test('parseAgentMessage returns null for invalid envelopes and flags expired messages', () => {
+  assert.equal(parseAgentMessage('not an envelope'), null);
+  assert.equal(parseAgentMessage(`${AGENT_MESSAGE_START} {bad json}\n${AGENT_MESSAGE_END}`), null);
+  const expired = parseAgentMessage(formatAgentMessage({
+    from: 'jarbas',
+    to: 'dinho',
+    body: 'old',
+    expires: new Date('2026-06-12T10:00:00.000Z'),
+  }), new Date('2026-06-12T11:00:00.000Z'));
+  assert.equal(expired?.expired, true);
 });
 
 test('statusCommand includes operational fields', () => {
