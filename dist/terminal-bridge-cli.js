@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { formatAgentMessage, parseAgentMessage, } from './agent-message.js';
-import { bookmarkCommand, captureCommand, inferWaitingForInput, makeConfig, normalizeTranscript, runCommand, sendKeysCommand, sendTextCommand, setupBridge, statusCommand, tailLogCommand, } from './terminal-bridge.js';
+import { bookmarkCommand, captureCommand, inferWaitingForInput, makeConfig, normalizeTranscript, loadAgentRegistry, resolveAgentConfig, runCommand, sendKeysCommand, sendTextCommand, setupBridge, statusCommand, tailLogCommand, } from './terminal-bridge.js';
 function parseArgs(argv) {
     const [command = 'help', ...args] = argv;
     const opts = {};
@@ -63,7 +63,7 @@ Usage:
   terminal-bridge log [--lines 300] [--clean]
   terminal-bridge send --text "prompt" [--enter]
   terminal-bridge msg format --from jarbas --to dinho --text "prompt" [--expect-ack]
-  terminal-bridge msg send --from jarbas --to dinho --text "prompt" [--expect-ack] [--enter]
+  terminal-bridge msg send --from jarbas --to dinho --text "prompt" [--expect-ack] [--enter] [--registry ~/.atb/agents.json]
   terminal-bridge msg parse --text "⟦AGENT-MSG⟧ ..." [--json]
   terminal-bridge keys Enter|Down|Up|Ctrl-C ...
   terminal-bridge bookmark --label "before brainstorm"
@@ -172,7 +172,10 @@ async function main() {
             return;
         }
         if (subcommand === 'send') {
-            exitWith(runCommand(sendTextCommand(config, envelope, boolOpt(opts, 'enter'))), clean, json);
+            const transportExplicit = ['host', 'tmux', 'socket', 'target', 'log'].some((key) => opts[key] !== undefined);
+            const registry = loadAgentRegistry(stringOpt(opts, 'registry'));
+            const sendConfig = transportExplicit ? config : resolveAgentConfig(config, to, registry);
+            exitWith(runCommand(sendTextCommand(sendConfig, envelope, boolOpt(opts, 'enter'))), clean, json);
         }
         throw new Error(`unknown msg subcommand: ${subcommand}`);
     }

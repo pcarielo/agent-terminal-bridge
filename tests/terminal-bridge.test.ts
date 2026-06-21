@@ -13,6 +13,7 @@ import {
   defaultLogPath,
   inferWaitingForInput,
   normalizeTranscript,
+  resolveAgentConfig,
   sendTextCommand,
   setupCommands,
   shellQuote,
@@ -62,6 +63,27 @@ test('sendTextCommand uses tmux buffer instead of keystroke typing', () => {
   assert.match(command, /paste-buffer/);
   assert.match(command, /send-keys/);
   assert.match(command, /Enter/);
+});
+
+test('resolveAgentConfig routes msg send through registry target', () => {
+  const resolved = resolveAgentConfig(config, 'jarbas', {
+    jarbas: {
+      host: undefined,
+      tmux: '/usr/bin/tmux',
+      socket: '/home/carielo/.jarbas/jarbas.tmux.sock',
+      target: 'jarbas',
+      logPath: '/home/carielo/.jarbas/jarbas.raw.log',
+    },
+  });
+  assert.equal(resolved.host, undefined);
+  assert.equal(resolved.tmux, '/usr/bin/tmux');
+  assert.equal(resolved.socket, '/home/carielo/.jarbas/jarbas.tmux.sock');
+  assert.equal(resolved.target, 'jarbas');
+  assert.equal(resolved.logPath, '/home/carielo/.jarbas/jarbas.raw.log');
+});
+
+test('resolveAgentConfig falls back to current config for unknown agents', () => {
+  assert.deepEqual(resolveAgentConfig(config, 'unknown', {}), config);
 });
 
 test('formatAgentMessage creates a one-line structured inter-agent envelope', () => {

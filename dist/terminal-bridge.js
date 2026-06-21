@@ -1,4 +1,6 @@
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 export function shellQuote(value) {
     return `'${value.replace(/'/g, `'"'"'`)}'`;
 }
@@ -29,6 +31,28 @@ export function makeConfig(overrides = {}) {
         socket: overrides.socket ?? process.env.ATB_SOCKET ?? '/Users/carielo/.claude/channels.tmux.sock',
         target: overrides.target ?? process.env.ATB_TARGET ?? 'channels',
         logPath: overrides.logPath ?? process.env.ATB_LOG ?? defaultLogPath(),
+    };
+}
+export function defaultRegistryPath() {
+    return process.env.ATB_REGISTRY ?? `${homedir()}/.atb/agents.json`;
+}
+export function loadAgentRegistry(path = defaultRegistryPath()) {
+    if (!existsSync(path))
+        return {};
+    const parsed = JSON.parse(readFileSync(path, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error(`ATB registry must be a JSON object: ${path}`);
+    }
+    return parsed;
+}
+export function resolveAgentConfig(config, agentName, registry = loadAgentRegistry()) {
+    const entry = registry[agentName];
+    if (!entry)
+        return config;
+    return {
+        ...config,
+        ...entry,
+        target: entry.target ?? config.target,
     };
 }
 function tmuxPrefix(config) {

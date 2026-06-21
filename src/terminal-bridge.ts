@@ -1,4 +1,6 @@
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 
 export interface TerminalBridgeConfig {
   host?: string;
@@ -14,6 +16,8 @@ export interface RunResult {
   stderr: string;
   status: number | null;
 }
+
+export type AgentRegistry = Record<string, Partial<TerminalBridgeConfig>>;
 
 export function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'"'"'`)}'`;
@@ -49,6 +53,29 @@ export function makeConfig(overrides: Partial<TerminalBridgeConfig> = {}): Termi
     socket: overrides.socket ?? process.env.ATB_SOCKET ?? '/Users/carielo/.claude/channels.tmux.sock',
     target: overrides.target ?? process.env.ATB_TARGET ?? 'channels',
     logPath: overrides.logPath ?? process.env.ATB_LOG ?? defaultLogPath(),
+  };
+}
+
+export function defaultRegistryPath(): string {
+  return process.env.ATB_REGISTRY ?? `${homedir()}/.atb/agents.json`;
+}
+
+export function loadAgentRegistry(path = defaultRegistryPath()): AgentRegistry {
+  if (!existsSync(path)) return {};
+  const parsed = JSON.parse(readFileSync(path, 'utf8')) as unknown;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`ATB registry must be a JSON object: ${path}`);
+  }
+  return parsed as AgentRegistry;
+}
+
+export function resolveAgentConfig(config: TerminalBridgeConfig, agentName: string, registry = loadAgentRegistry()): TerminalBridgeConfig {
+  const entry = registry[agentName];
+  if (!entry) return config;
+  return {
+    ...config,
+    ...entry,
+    target: entry.target ?? config.target,
   };
 }
 

@@ -197,6 +197,7 @@ Uses `tmux set-buffer` + `paste-buffer`, which is more reliable than simulated p
 ```bash
 atb msg format --from jarbas --to dinho --text 'Please confirm receipt.' --expect-ack
 atb msg send --from jarbas --to dinho --text 'Please confirm receipt.' --expect-ack --enter
+atb msg send --from dinho --to jarbas --text 'handoff' --registry ~/.atb/agents.json
 atb msg parse --text '⟦AGENT-MSG⟧ {"v":1,...}' --json
 ```
 
@@ -212,7 +213,7 @@ This is intentionally a semantic layer over terminal delivery, not a full messag
 Subcommands:
 
 - `msg format` — print the envelope without sending; useful for tests and inspection.
-- `msg send` — format and paste through `tmux set-buffer` + `paste-buffer`; add `--enter` to submit after pasting.
+- `msg send` — format and paste through `tmux set-buffer` + `paste-buffer`; add `--enter` to submit after pasting. If no explicit transport flags are passed, it looks up `--to` in the agent registry (`$ATB_REGISTRY` or `~/.atb/agents.json`) before falling back to the current defaults.
 - `msg parse` — parse an envelope from text and print JSON; invalid envelopes fail cleanly.
 
 Options:
@@ -226,6 +227,28 @@ Options:
 - `--reply-to ID` — correlate a response with a previous envelope.
 - `--expires ISO_TIME` — optional TTL/expiry timestamp; `msg parse` reports expired messages.
 - `--enter` — for `msg send`, submit the pasted envelope. By default `msg send` only pastes, which avoids accidental loops/actions.
+- `--registry PATH` — optional agent registry path for `msg send`; defaults to `$ATB_REGISTRY` or `~/.atb/agents.json`.
+
+Registry shape:
+
+```json
+{
+  "dinho": {
+    "host": "mac-mini",
+    "tmux": "/opt/homebrew/bin/tmux",
+    "socket": "/Users/carielo/.claude/channels.tmux.sock",
+    "target": "channels",
+    "logPath": "/Users/carielo/.claude/channels-logs/channels-20260611.raw.log"
+  },
+  "jarbas": {
+    "tmux": "/usr/bin/tmux",
+    "socket": "/home/carielo/.jarbas/jarbas.tmux.sock",
+    "target": "jarbas"
+  }
+}
+```
+
+Registry values are transport defaults only; passing `--host`, `--socket`, `--target`, `--tmux`, or `--log` explicitly bypasses registry routing for that send.
 
 Compatibility alias: `agent-message` and `message` behave like `msg send` for the common case.
 
