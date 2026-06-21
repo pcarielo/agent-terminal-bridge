@@ -9,6 +9,8 @@ import {
   inferWaitingForInput,
   makeConfig,
   normalizeTranscript,
+  loadAgentRegistry,
+  resolveAgentConfig,
   runCommand,
   sendKeysCommand,
   sendTextCommand,
@@ -86,7 +88,7 @@ Usage:
   terminal-bridge log [--lines 300] [--clean]
   terminal-bridge send --text "prompt" [--enter]
   terminal-bridge msg format --from jarbas --to dinho --text "prompt" [--expect-ack]
-  terminal-bridge msg send --from jarbas --to dinho --text "prompt" [--expect-ack] [--enter]
+  terminal-bridge msg send --from jarbas --to dinho --text "prompt" [--expect-ack] [--enter] [--registry ~/.atb/agents.json]
   terminal-bridge msg parse --text "⟦AGENT-MSG⟧ ..." [--json]
   terminal-bridge keys Enter|Down|Up|Ctrl-C ...
   terminal-bridge bookmark --label "before brainstorm"
@@ -191,7 +193,10 @@ async function main(): Promise<void> {
       return;
     }
     if (subcommand === 'send') {
-      exitWith(runCommand(sendTextCommand(config, envelope, boolOpt(opts, 'enter'))), clean, json);
+      const transportExplicit = ['host', 'tmux', 'socket', 'target', 'log'].some((key) => opts[key] !== undefined);
+      const registry = loadAgentRegistry(stringOpt(opts, 'registry'));
+      const sendConfig = transportExplicit ? config : resolveAgentConfig(config, to, registry);
+      exitWith(runCommand(sendTextCommand(sendConfig, envelope, boolOpt(opts, 'enter'))), clean, json);
     }
     throw new Error(`unknown msg subcommand: ${subcommand}`);
   }

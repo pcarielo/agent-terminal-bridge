@@ -11,11 +11,15 @@ export interface RunResult {
     stderr: string;
     status: number | null;
 }
+export type AgentRegistry = Record<string, Partial<TerminalBridgeConfig>>;
 export declare function shellQuote(value: string): string;
 export declare function stripAnsi(input: string): string;
 export declare function normalizeTranscript(input: string): string;
 export declare function defaultLogPath(date?: Date): string;
 export declare function makeConfig(overrides?: Partial<TerminalBridgeConfig>): TerminalBridgeConfig;
+export declare function defaultRegistryPath(): string;
+export declare function loadAgentRegistry(path?: string): AgentRegistry;
+export declare function resolveAgentConfig(config: TerminalBridgeConfig, agentName: string, registry?: AgentRegistry): TerminalBridgeConfig;
 export declare function buildTmuxCommand(config: TerminalBridgeConfig, tmuxArgs: string[]): string;
 export declare function runCommand(command: string): RunResult;
 export declare function setupCommands(config: TerminalBridgeConfig, historyLimit?: number, width?: number, height?: number): string[];
